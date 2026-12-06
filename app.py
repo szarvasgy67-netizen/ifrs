@@ -479,6 +479,180 @@ with tab3:
             with c2:
                 ocf = ebt + ecs_cf - befektetesi_eredmeny - keszlet_valt - vevo_valt + szallito_valt - fizetett_ado
                 st.metric("Működési tevékenységből származó nettó Cash Flow (OCF)", f"{ocf:,.1f} M Ft")
+                    # 9. IAS 21 DEVIZÁS TÉTELEK ÉS KÜLFÖLDI LEÁNYVÁLLALAT ÁTSZÁMÍTÁSA
+    elif calc_tipus.startswith("9."):
+        st.markdown("### 💱 IAS 21 – Devizás tételek & Külföldi leányvállalat átszámítása")
+        sub_21 = st.radio("Válassz számítást:", ["Egyedi devizás tétel átértékelése", "Külföldi leányvállalat átszámítása (FCTR – OCI)"], horizontal=True)
+
+        if "Egyedi" in sub_21:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                deviza_tipus = st.radio("Tétel jellege:", ["Monetáris tétel (Vevő, Szállító, Devizahitel, Bank)", "Nem monetáris tétel bekerülési értéken (Tárgyi eszköz, Készlet, Előleg)"])
+                irany = st.radio("Pozíció:", ["Eszköz / Követelés", "Kötelezettség / Tartozás"])
+                deviza_osszeg = st.number_input("Deviza összeg (ezer EUR/USD):", 1.0, 100000.0, 100.0, step=10.0)
+                bekerulesi_arf = st.number_input("Bekerüléskori árfolyam (Ft/deviza):", 100.0, 1000.0, 390.0, step=1.0)
+                fordulonapi_arf = st.number_input("Fordulónapi árfolyam (Ft/deviza):", 100.0, 1000.0, 400.0, step=1.0)
+
+            with c2:
+                if "Nem monetáris" in deviza_tipus:
+                    st.warning("**IAS 21.23 szabály:** A bekerülési értéken nyilvántartott nem monetáris tételeket **TILOS** átértékelni a fordulónapon! Árfolyam-különbözet: **0,00 M Ft**.")
+                else:
+                    elteres = (fordulonapi_arf - bekerulesi_arf) * deviza_osszeg / 1000.0
+                    arf_kulonbozet_mft = elteres if "Eszköz" in irany else -elteres
+                    if arf_kulonbozet_mft >= 0:
+                        st.success(f"**Árfolyamnyereség (P&L):** +{arf_kulonbozet_mft:,.2f} M Ft")
+                    else:
+                        st.error(f"**Árfolyamveszteség (P&L):** {arf_kulonbozet_mft:,.2f} M Ft")
+        else:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                nyito_netto_eszkoz_dev = st.number_input("Nyitó nettó eszközök (ezer EUR):", 10.0, 100000.0, 1000.0, step=50.0)
+                targyevi_eredmeny_dev = st.number_input("Tárgyévi adózott eredmény (ezer EUR):", -50000.0, 50000.0, 200.0, step=20.0)
+                nyito_arf = st.number_input("Nyitó árfolyam (Ft/EUR):", 100.0, 1000.0, 380.0, step=1.0)
+                atlag_arf = st.number_input("Éves átlagárfolyam (Ft/EUR):", 100.0, 1000.0, 390.0, step=1.0)
+                zaro_arf = st.number_input("Záró árfolyam (Ft/EUR):", 100.0, 1000.0, 400.0, step=1.0)
+
+            with c2:
+                zaro_netto_eszkoz_huf = ((nyito_netto_eszkoz_dev + targyevi_eredmeny_dev) * zaro_arf) / 1000.0
+                historikus_plusz_atlag_huf = ((nyito_netto_eszkoz_dev * nyito_arf) + (targyevi_eredmeny_dev * atlag_arf)) / 1000.0
+                fctr_oci = zaro_netto_eszkoz_huf - historikus_plusz_atlag_huf
+
+                m1, m2 = st.columns(2)
+                m1.metric("Záró nettó eszközök (HUF)", f"{zaro_netto_eszkoz_huf:,.2f} M Ft")
+                m2.metric("Átszámítási különbözet (OCI – FCTR)", f"{fctr_oci:+,.2f} M Ft")
+
+    # 10. IAS 19 MEGHATÁROZOTT JUTTATÁSI TERV (DBP)
+    elif calc_tipus.startswith("10."):
+        st.markdown("### 👥 IAS 19 – Meghatározott juttatási terv (DBP) nyugdíjkalkulátor")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            nyito_pvk = st.number_input("Nyitó kötelezettség jelenértéke – PVDBO (M Ft):", 0.0, 50000.0, 1000.0, step=50.0)
+            nyito_terveszkoz = st.number_input("Nyitó terveszközök valós értéke (M Ft):", 0.0, 50000.0, 800.0, step=50.0)
+            diszkont_ias19 = st.number_input("Diszkontráta (%):", 0.5, 20.0, 5.0, step=0.5)
+            szolgalati_ktg = st.number_input("Tárgyévi szolgálati idő költsége – Current Service Cost (M Ft):", 0.0, 5000.0, 120.0, step=10.0)
+            befizetes_hozzajarulas = st.number_input("Vállalat befizetése az alapba (M Ft):", 0.0, 5000.0, 90.0, step=10.0)
+            zaro_pvk_aktualis = st.number_input("Záró kötelezettség aktuáriusi becslése (M Ft):", 0.0, 50000.0, 1100.0, step=50.0)
+            zaro_terveszkoz_valos = st.number_input("Záró terveszközök tényleges valós értéke (M Ft):", 0.0, 50000.0, 860.0, step=50.0)
+
+        with c2:
+            r19 = diszkont_ias19 / 100.0
+            netto_kamat_pl = (nyito_pvk - nyito_terveszkoz) * r19
+            teljes_pl_ias19 = szolgalati_ktg + netto_kamat_pl
+            vart_zaro_pvk = nyito_pvk * (1 + r19) + szolgalati_ktg
+            vart_zaro_eszkoz = nyito_terveszkoz * (1 + r19) + befizetes_hozzajarulas
+            oci_ujraertekeles = (zaro_terveszkoz_valos - vart_zaro_eszkoz) - (zaro_pvk_aktualis - vart_zaro_pvk)
+            netto_zaro_kotelezettseg = zaro_pvk_aktualis - zaro_terveszkoz_valos
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Teljes P&L ráfordítás", f"{teljes_pl_ias19:,.1f} M Ft")
+            m2.metric("OCI újraértékelés (+ nyer. / - veszt.)", f"{oci_ujraertekeles:+,.1f} M Ft")
+            m3.metric("Záró nettó kötelezettség (Mérleg)", f"{netto_zaro_kotelezettseg:,.1f} M Ft")
+
+    # 11. IFRS 2 RÉSZVÉNYALAPÚ KIFIZETÉSEK
+    elif calc_tipus.startswith("11."):
+        st.markdown("### 🎟️ IFRS 2 – Részvényalapú kifizetések (Equity vs. Cash-settled)")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            ifrs2_tipus = st.radio("Elszámolás módja:", ["Saját tőkében rendezett (Equity-settled – Grant date FV)", "Készpénzben rendezett (Cash-settled / SAR – Fordulónapi FV)"])
+            munkavallalok_szama = st.number_input("Jogosult munkavállalók száma (fő):", 1, 10000, 100, step=10)
+            opcio_per_fo = st.number_input("Opciók száma / fő (db):", 1, 10000, 500, step=50)
+            opcio_fv = st.number_input("Releváns opció valós érték (Ft/db):", 10.0, 50000.0, 1200.0, step=50.0)
+            megszolgalasi_ev = st.slider("Megszolgálási időszak (év):", 1, 5, 3)
+            aktualis_ev = st.slider("Melyik évet számoljuk?:", 1, 5, 1)
+            varhato_marado_pct = st.slider("Várhatóan maradó munkavállalók aránya (%):", 10, 100, 85, step=5)
+            korabban_elszamolt_mft = st.number_input("Előző években elszámolt halmozott ráfordítás (M Ft):", 0.0, 5000.0, 0.0, step=1.0)
+
+        with c2:
+            ev_idx = min(aktualis_ev, megszolgálasi_ev)
+            teljes_varhato_mft = (munkavallalok_szama * (varhato_marado_pct / 100.0) * opcio_per_fo * opcio_fv) / 1_000_000.0
+            halmozott_raf = teljes_varhato_mft * (ev_idx / megszolgálasi_ev)
+            targyevi_raf = halmozott_raf - korabban_elszamolt_mft
+            ellen_szamla = "Saját tőke tartalék (Equity)" if "Saját tőkében" in ifrs2_tipus else "Pénzügyi kötelezettség (Liability)"
+
+            m1, m2 = st.columns(2)
+            m1.metric(f"Halmozott {ellen_szamla}", f"{halmozott_raf:,.2f} M Ft")
+            m2.metric("Tárgyévi személyi ráfordítás (P&L)", f"{targyevi_raf:,.2f} M Ft")
+    # 12. IAS 2 KÉSZLETEK NRV-ÉRTÉKELÉSE ÉS VISSZAÍRÁSI KORLÁT
+    elif calc_tipus.startswith("12."):
+        st.markdown("### 📦 IAS 2 – Készletek NRV-értékelése és visszaírási korlát")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            bekerulesi = st.number_input("Eredeti bekerülési érték (M Ft):", 1.0, 50000.0, 100.0, step=5.0)
+            korabbi_leiras = st.number_input("Korábbi években elszámolt értékvesztés (M Ft):", 0.0, 20000.0, 15.0, step=5.0)
+            eladasi_ar = st.number_input("Becsült eladási ár a fordulónapon (M Ft):", 0.0, 50000.0, 108.0, step=5.0)
+            befejezesi_ktg = st.number_input("Befejezési és értékesítési költségek (M Ft):", 0.0, 20000.0, 12.0, step=2.0)
+
+        with c2:
+            jelenlegi_kv = bekerulesi - korabbi_leiras
+            nrv = max(eladasi_ar - befejezesi_ktg, 0.0)
+            # IAS 2.33: a visszaírás nem haladhatja meg az eredeti bekerülési értéket
+            uj_merlegertek = min(bekerulesi, nrv)
+            pl_hatas = uj_merlegertek - jelenlegi_kv
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Nettó realizálható érték (NRV)", f"{nrv:,.1f} M Ft")
+            m2.metric("Új mérlegérték (IAS 2)", f"{uj_merlegertek:,.1f} M Ft")
+            m3.metric("P&L hatás (+ visszaírás / - leírás)", f"{pl_hatas:+,.1f} M Ft")
+
+            if nrv > bekerulesi and korabbi_leiras > 0:
+                st.warning("**IAS 2.33 korlát:** Bár az NRV meghaladja az eredeti bekerülési értéket, a visszaírás csak az **eredeti bekerülési értékig** engedélyezett!")
+
+    # 13. IAS 20 ÁLLAMI TÁMOGATÁSOK ELSZÁMOLÁSA
+    elif calc_tipus.startswith("13."):
+        st.markdown("### 🏛️ IAS 20 – Eszközalapú állami támogatások két módszerének összehasonlítása")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            eszkoz_bekerules = st.number_input("Eszköz bekerülési értéke (M Ft):", 10.0, 50000.0, 1000.0, step=50.0)
+            tamogatas_osszeg = st.number_input("Kapott állami támogatás összege (M Ft):", 1.0, 50000.0, 400.0, step=20.0)
+            hasznos_elettartam_20 = st.slider("Eszköz hasznos élettartama (év):", 1, 30, 10, key="ias20_ev")
+            eltelt_ev_20 = st.slider("Eltelt évek száma a használatbavétel óta:", 1, 30, 1, key="ias20_eltelt")
+
+        with c2:
+            ev_20 = min(eltelt_ev_20, hasznos_elettartam_20)
+            # 1. módszer: Halasztott bevétel (Deferred Income)
+            eves_ecs_1 = eszkoz_bekerules / hasznos_elettartam_20
+            eves_tamogatas_bev_1 = tamogatas_osszeg / hasznos_elettartam_20
+            netto_pl_hatas = eves_tamogatas_bev_1 - eves_ecs_1
+            zaro_eszkoz_1 = eszkoz_bekerules - (eves_ecs_1 * ev_20)
+            zaro_halasztott_bev_1 = tamogatas_osszeg - (eves_tamogatas_bev_1 * ev_20)
+
+            # 2. módszer: Bekerülési érték csökkentése
+            netto_bekerules_2 = eszkoz_bekerules - tamogatas_osszeg
+            eves_ecs_2 = netto_bekerules_2 / hasznos_elettartam_20
+            zaro_eszkoz_2 = netto_bekerules_2 - (eves_ecs_2 * ev_20)
+
+            st.metric("Éves nettó P&L hatás (mindkét módszernél azonos!)", f"{netto_pl_hatas:,.1f} M Ft / év")
+            comp_df = pd.DataFrame([
+                {"Módszer": "1. Halasztott bevételként", "Mérleg Eszköz (M Ft)": round(zaro_eszkoz_1, 1), "Mérleg Halasztott bevétel (M Ft)": round(zaro_halasztott_bev_1, 1), "P&L ÉCS (M Ft)": round(-eves_ecs_1, 1), "P&L Egyéb bevétel (M Ft)": round(eves_tamogatas_bev_1, 1)},
+                {"Módszer": "2. Eszközérték csökkentésével", "Mérleg Eszköz (M Ft)": round(zaro_eszkoz_2, 1), "Mérleg Halasztott bevétel (M Ft)": 0.0, "P&L ÉCS (M Ft)": round(-eves_ecs_2, 1), "P&L Egyéb bevétel (M Ft)": 0.0}
+            ])
+            st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
+    # 14. IFRS 5 ÉRTÉKESÍTÉSRE TARTOTT BEFEKTETETT ESZKÖZÖK
+    else:
+        st.markdown("### 🏷️ IFRS 5 – Értékesítésre tartott befektetett eszközök (Held for Sale)")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            nyito_kv_5 = st.number_input("Év eleji könyv szerinti érték (M Ft):", 1.0, 50000.0, 200.0, step=10.0)
+            hatralevo_ev_5 = st.slider("Hátralévő hasznos élettartam az év elején (év):", 1, 30, 5, key="ifrs5_ev")
+            atsorolas_honap = st.slider("Hány hónap telt el az évből az IFRS 5 átsorolásig?:", 0, 12, 6)
+            valos_ertek_5 = st.number_input("Valós érték az átsorolás napján (M Ft):", 0.0, 50000.0, 170.0, step=5.0)
+            ert_ktg_5 = st.number_input("Értékesítési költségek (M Ft):", 0.0, 5000.0, 8.0, step=1.0)
+
+        with c2:
+            idoaranyos_ecs = (nyito_kv_5 / hatralevo_ev_5) * (atsorolas_honap / 12.0)
+            kv_atsorolaskor = nyito_kv_5 - idoaranyos_ecs
+            fv_minus_cos_5 = max(valos_ertek_5 - ert_ktg_5, 0.0)
+            ifrs5_merlegertek = min(kv_atsorolaskor, fv_minus_cos_5)
+            ifrs5_ertekvesztes = max(kv_atsorolaskor - ifrs5_merlegertek, 0.0)
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Időarányos ÉCS az átsorolásig", f"{idoaranyos_ecs:,.1f} M Ft")
+            m2.metric("IFRS 5 értékvesztés (P&L)", f"{ifrs5_ertekvesztes:,.1f} M Ft")
+            m3.metric("IFRS 5 mérlegérték (ÉCS leáll!)", f"{ifrs5_merlegertek:,.1f} M Ft")
+
+            st.info("**IFRS 5.25 főszabály:** Az átsorolás napjától az eszközre **nem számolható el további értékcsökkenés**, és a forgóeszközök között elkülönítve kell bemutatni.")
+
 
 # ------------------------------------------
 # TAB 4: KOMPLETT BGE / CORVINUS VIZSGASZIMULÁTOR
