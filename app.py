@@ -657,7 +657,7 @@ with tab3:
             m3.metric("IFRS 5 mérlegérték (ÉCS leáll!)", f"{ifrs5_merlegertek:,.1f} M Ft")
 
             st.info("**IFRS 5.25 főszabály:** Az átsorolás napjától az eszközre **nem számolható el további értékcsökkenés**, és a forgóeszközök között elkülönítve kell bemutatni.")
-
+            
 # ------------------------------------------
 # TAB 4: DINAMIKUS 8 FELADATOS IFRS VIZSGAGENERÁTOR
 # ------------------------------------------
