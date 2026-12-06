@@ -658,58 +658,258 @@ with tab3:
 
             st.info("**IFRS 5.25 főszabály:** Az átsorolás napjától az eszközre **nem számolható el további értékcsökkenés**, és a forgóeszközök között elkülönítve kell bemutatni.")
 
-
 # ------------------------------------------
-# TAB 4: KOMPLETT BGE / CORVINUS VIZSGASZIMULÁTOR
+# TAB 4: DINAMIKUS 8 FELADATOS IFRS VIZSGAGENERÁTOR
 # ------------------------------------------
 with tab4:
-    st.subheader("🎓 BGE & Corvinus Típusú Komplett IFRS Vizsgaszimulátor")
+    import random
+
+    st.subheader("🎓 8 Feladatos Komplex IFRS Vizsgaszimulátor")
     st.markdown(
-        "Válassz egy komplett vizsgasort! Számold ki papíron vagy Excelben az egymásra épülő részfeladatokat, "
-        "írd be a válaszaidat, majd a végén kérd a **teljes vizsga kiértékelését és a részletes megoldókulcsot**."
+        "Minden vizsgasor **8 összetett számítási feladatból** áll (a teljes IFRS vizsgakövetelmény alapján). "
+        "Kattints az **Új vizsgasor generálása** gombra a friss számokért, írd be az eredményeidet, majd kérd a **kiértékelést és a részletes megoldásokat**!"
     )
 
-    try:
-                df_exams = pd.read_csv("ifrs_exams.csv", sep=";", on_bad_lines="skip")
+    c_v1, c_v2 = st.columns([2, 1])
+    vizsga_verzio = c_v1.selectbox(
+        "Válassz vizsgasort:",
+        [
+            "1. Vizsgasor (Teljes IFRS spektrum – Standard nehézség)",
+            "2. Vizsgasor (Teljes IFRS spektrum – Változtatott paraméterek)",
+            "3. Vizsgasor (Teljes IFRS spektrum – Haladó kombinációk)",
+            "4. Vizsgasor (Teljes IFRS spektrum – Záróvizsga gyakorló)"
+        ]
+    )
+    if c_v2.button("🎲 Új számok generálása a vizsgasorhoz", type="primary", use_container_width=True):
+        st.session_state["exam_seed"] = random.randint(1, 100000)
 
-    except FileNotFoundError:
-        st.error("Hiányzik az `ifrs_exams.csv` fájl a repóból! Hozd létre az adatbázist.")
-        st.stop()
+    if "exam_seed" not in st.session_state:
+        st.session_state["exam_seed"] = 42
 
-    vizsga_lista = df_exams["Vizsga_Cim"].unique().tolist()
-    valasztott_vizsga = st.selectbox("📋 Válassz komplett vizsgasort:", vizsga_lista)
+    rng = random.Random(f"{vizsga_verzio}_{st.session_state['exam_seed']}")
 
-    aktualis_feladatok = df_exams[df_exams["Vizsga_Cim"] == valasztott_vizsga].reset_index(drop=True)
+    def general_8_feladat(r):
+        feladatok = []
 
-    st.info(f"A vizsgasor **{len(aktualis_feladatok)} részfeladatból** áll. Minden helyes válasz 1 pontot ér (tűréshatár: ±0,25).")
+        # 1. FELADAT: IFRS 3 – Goodwill (Full Goodwill módszer)
+        tulajdoni = r.choice([70, 75, 80, 85])
+        sajat_toke = r.choice([1000, 1200, 1500, 2000])
+        fv_tobblet = r.choice([200, 300, 400, 500])
+        ina_fv = sajat_toke + fv_tobblet
+        nci_fv = round(ina_fv * ((100 - tulajdoni) / 100.0) * 1.1, 0)
+        goodwill_cel = r.choice([250, 320, 400, 480])
+        vetelar = ina_fv + goodwill_cel - nci_fv
+        tanacsadoi = r.choice([30, 45, 60])
+        feladatok.append({
+            "kod": "1. Feladat",
+            "tema": "IFRS 3 – Üzleti kombinációk (Full Goodwill)",
+            "szoveg": (
+                f"Az Anyavállalat megszerezte a Leányvállalat részvényeinek **{tulajdoni}%-át** **{vetelar:,.0f} M Ft** vételárért. "
+                f"A Leány könyv szerinti saját tőkéje **{sajat_toke:,.0f} M Ft**, egy ingatlan valós értéke pedig **{fv_tobblet:,.0f} M Ft-tal** meghaladta a könyv szerinti értékét. "
+                f"A nem ellenőrző részesedést (NCI) akvizíciókori valós értéken (**{nci_fv:,.0f} M Ft**) értékelik. "
+                f"Az akvizíciós tanácsadói díj **{tanacsadoi} M Ft** volt (már elszámolva)."
+            ),
+            "kerdes": "Mennyi a konszolidált Goodwill összege akvizíciókor (M Ft-ban)?",
+            "helyes": float(goodwill_cel),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **Azonosítható nettó eszközök valós értéke (INA FV):** {sajat_toke:,.0f} + {fv_tobblet:,.0f} = **{ina_fv:,.0f} M Ft**.\n"
+                f"2. **Tanácsadói díj ({tanacsadoi} M Ft):** Az IFRS 3.53 alapján azonnal P&L ráfordítás, nem része a Goodwillnek.\n"
+                f"3. **Full Goodwill:** {vetelar:,.0f} (Vételár) + {nci_fv:,.0f} (NCI FV) − {ina_fv:,.0f} (INA FV) = **{goodwill_cel:,.0f} M Ft**."
+            )
+        })
+
+        # 2. FELADAT: IFRS 10 – Upstream Intercompany készletnyereség
+        anya_pct = r.choice([70, 75, 80, 90])
+        bekerules = r.choice([120, 150, 200, 240])
+        haszon = r.choice([40, 50, 60, 80])
+        eladasi = bekerules + haszon
+        raktaron_pct = r.choice([25, 40, 50, 60])
+        nem_realizalt = haszon * (raktaron_pct / 100.0)
+        anya_csokk = round(nem_realizalt * (anya_pct / 100.0), 1)
+        feladatok.append({
+            "kod": "2. Feladat",
+            "tema": "IFRS 10 – Konszolidáció (Upstream készletnyereség)",
+            "szoveg": (
+                f"Az Anyavállalat **{anya_pct}%-ban** tulajdonosa a Leányvállalatnak. A Leány (**Upstream** ügyletben) **{eladasi} M Ft-ért** adott el árut az Anyának, "
+                f"amelynek bekerülési értéke a Leánynál **{bekerules} M Ft** volt. A fordulónapon az árukészlet **{raktaron_pct}%-a** még az Anya raktárában található."
+            ),
+            "kerdes": "Mennyivel csökkenti a kiszűrés az Anyavállalat tulajdonosaira jutó eredményt (M Ft-ban)?",
+            "helyes": float(anya_csokk),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **Teljes ügyleti nyereség:** {eladasi} − {bekerules} = **{haszon} M Ft**.\n"
+                f"2. **Nem realizált készletnyereség ({raktaron_pct}%):** {haszon} × {raktaron_pct}% = **{nem_realizalt:.1f} M Ft**.\n"
+                f"3. **Upstream megosztás (Anya {anya_pct}%):** {nem_realizalt:.1f} × {anya_pct}% = **{anya_csokk:.1f} M Ft**."
+            )
+        })
+
+        # 3. FELADAT: IAS 16 & IAS 36 – Átértékelt ingatlan értékvesztése
+        oci_egy = r.choice([80, 100, 120, 150])
+        kv_ev_vegen = r.choice([700, 760, 800, 900])
+        ossz_veszt = oci_egy + r.choice([30, 40, 50, 70])
+        megterulo = kv_ev_vegen - ossz_veszt
+        pl_veszt = ossz_veszt - oci_egy
+        feladatok.append({
+            "kod": "3. Feladat",
+            "tema": "IAS 16 & IAS 36 – Átértékelt eszköz értékvesztése",
+            "szoveg": (
+                f"Egy átértékelési modellben nyilvántartott irodaház könyv szerinti értéke a tárgyévi ÉCS elszámolása után **{kv_ev_vegen} M Ft**, "
+                f"a hozzá kapcsolódó OCI átértékelési tartalék egyenlege pedig **{oci_egy} M Ft**. A fordulónapon az ingatlan megtérülő értéke **{megterulo} M Ft-ra** csökken."
+            ),
+            "kerdes": "Mekkora összegű értékvesztés terheli a tárgyévi eredménykimutatást (P&L) (M Ft-ban)?",
+            "helyes": float(pl_veszt),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **Teljes értékvesztés:** {kv_ev_vegen} − {megterulo} = **{ossz_veszt} M Ft**.\n"
+                f"2. **IAS 36.60 szabály:** Először az OCI átértékelési tartalékot kell nullázni (**{oci_egy} M Ft**), és csak a fennmaradó rész (**{ossz_veszt} − {oci_egy} = {pl_veszt} M Ft**) kerül a P&L-be."
+            )
+        })
+
+        # 4. FELADAT: IFRS 16 – Lízingkötelezettség és 2. évi kamat
+        liz_dij = r.choice([80, 100, 120, 150])
+        liz_kamat = r.choice([6, 8, 10])
+        liz_ev = r.choice([4, 5])
+        r_l = liz_kamat / 100.0
+        pv_1 = sum(liz_dij / ((1 + r_l) ** t) for t in range(1, liz_ev + 1))
+        kamat_1 = pv_1 * r_l
+        zaro_1 = pv_1 - (liz_dij - kamat_1)
+        kamat_2 = round(zaro_1 * r_l, 1)
+        feladatok.append({
+            "kod": "4. Feladat",
+            "tema": "IFRS 16 – Lízingkötelezettség és 2. évi kamatráfordítás",
+            "szoveg": (
+                f"Egy vállalat 20X1.01.01-jén **{liz_ev} éves** lízingszerződést köt. Az éves lízingdíj **{liz_dij} M Ft** (minden év végén, utólag fizetendő). "
+                f"Az inkrementális hitelkamatláb **{liz_kamat}%** (kezdő lízingkötelezettség PV = **{pv_1:,.2f} M Ft**)."
+            ),
+            "kerdes": "Mennyi a 2. évben (20X2-ben) elszámolandó kamatráfordítás összege (M Ft-ban, 1 tizedesre kerekítve)?",
+            "helyes": float(kamat_2),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **1. évi kamat ({liz_kamat}%):** {pv_1:,.2f} × {liz_kamat}% = **{kamat_1:,.2f} M Ft**.\n"
+                f"2. **1. évi tőketörlesztés:** {liz_dij} − {kamat_1:,.2f} = **{(liz_dij - kamat_1):,.2f} M Ft**.\n"
+                f"3. **Záró kötelezettség 1. év végén:** {pv_1:,.2f} − {(liz_dij - kamat_1):,.2f} = **{zaro_1:,.2f} M Ft**.\n"
+                f"4. **2. évi kamat:** {zaro_1:,.2f} × {liz_kamat}% = **{kamat_2:.1f} M Ft**."
+            )
+        })
+        # 5. FELADAT: IAS 23 – Hitelfelvételi költségek aktiválása leállással
+        hitel_osszeg = r.choice([400, 600, 800, 1000])
+        hitel_kamat = r.choice([6, 8, 9, 10])
+        ossz_ho = r.choice([8, 9, 10])
+        leallas_ho = r.choice([1, 2, 3])
+        akt_ho = ossz_ho - leallas_ho
+        akt_kamat = round(hitel_osszeg * (hitel_kamat / 100.0) * (akt_ho / 12.0), 1)
+        feladatok.append({
+            "kod": "5. Feladat",
+            "tema": "IAS 23 – Hitelfelvételi költségek aktiválása",
+            "szoveg": (
+                f"Egy cég új üzemcsarnok építéséhez felvett **{hitel_osszeg} M Ft** célhitelt évi **{hitel_kamat}%-os** kamatra. "
+                f"A kivitelezés összesen **{ossz_ho} hónapig** tartott a használatbavételig, de ebből **{leallas_ho} hónapig** hatósági engedélyezési vita miatt teljesen állt a munka."
+            ),
+            "kerdes": "Mennyi hitelkamatot lehet aktiválni a beruházás bekerülési értékében (M Ft-ban, 1 tizedesre kerekítve)?",
+            "helyes": float(akt_kamat),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **Aktiválható hónapok száma (IAS 23.20):** {ossz_ho} − {leallas_ho} (rendkívüli leállás) = **{akt_ho} hónap**.\n"
+                f"2. **Aktivált kamat:** {hitel_osszeg} M Ft × {hitel_kamat}% × ({akt_ho} / 12) = **{akt_kamat:.1f} M Ft**."
+            )
+        })
+
+        # 6. FELADAT: IAS 12 – Halasztott adókötelezettség (DTL)
+        gep_bek = r.choice([400, 500, 600, 800])
+        ifrs_ev = r.choice([4, 5, 8])
+        ado_ev = 2
+        ado_kulcs = r.choice([9, 10, 15])
+        kv_1ev = gep_bek - (gep_bek / ifrs_ev)
+        adoalap_1ev = gep_bek - (gep_bek / ado_ev)
+        dtl_1ev = round((kv_1ev - adoalap_1ev) * (ado_kulcs / 100.0), 1)
+        feladatok.append({
+            "kod": "6. Feladat",
+            "tema": "IAS 12 – Halasztott adókötelezettség (DTL)",
+            "szoveg": (
+                f"Egy gép bekerülési értéke **{gep_bek} M Ft**. Az IFRS szerinti hasznos élettartam **{ifrs_ev} év** (lineáris), "
+                f"míg az adótörvény szerint **{ado_ev} év** alatt (évi 50%-kal) írható le. A társasági adókulcs **{ado_kulcs}%**."
+            ),
+            "kerdes": "Mennyi a halasztott adókötelezettség (DTL) záró egyenlege az 1. év végén (M Ft-ban, 1 tizedesre kerekítve)?",
+            "helyes": float(dtl_1ev),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"1. **IFRS könyv szerinti érték az 1. év végén:** {gep_bek} − {gep_bek/ifrs_ev:.1f} = **{kv_1ev:.1f} M Ft**.\n"
+                f"2. **Adóalap az 1. év végén:** {gep_bek} − {gep_bek/ado_ev:.1f} = **{adoalap_1ev:.1f} M Ft**.\n"
+                f"3. **Adóköteles átmeneti különbözet:** {kv_1ev:.1f} − {adoalap_1ev:.1f} = **{(kv_1ev - adoalap_1ev):.1f} M Ft**.\n"
+                f"4. **DTL ({ado_kulcs}%):** {(kv_1ev - adoalap_1ev):.1f} × {ado_kulcs}% = **{dtl_1ev:.1f} M Ft**."
+            )
+        })
+
+        # 7. FELADAT: IFRS 15 – Tranzakciós ár allokációja (SSP)
+        ssp_licenc = r.choice([300, 400, 450, 500])
+        ssp_tamogatas = r.choice([100, 150, 200])
+        ossz_ssp = ssp_licenc + ssp_tamogatas
+        csomag_ar = round(ossz_ssp * 0.8, 0)
+        allokalt_lic = csomag_ar * (ssp_licenc / ossz_ssp)
+        allokalt_tam = csomag_ar * (ssp_tamogatas / ossz_ssp)
+        targyevi_bev = round(allokalt_lic + (allokalt_tam / 4.0), 1)
+        feladatok.append({
+            "kod": "7. Feladat",
+            "tema": "IFRS 15 – Bevétel-elszámolás és SSP allokáció",
+            "szoveg": (
+                f"Egy szoftvercég **{csomag_ar:,.0f} eFt-os** csomagáron értékesít egy licencet (átadáskor teljesül, önálló ár SSP: **{ssp_licenc} eFt**) "
+                f"és egy **2 éves** támogatási szolgáltatást (időben teljesül, SSP: **{ssp_tamogatas} eFt**). A szerződés **20X1. július 1-jén** lép életbe."
+            ),
+            "kerdes": "Mennyi bevételt számolhat el a cég összesen a 20X1. üzleti évben (eFt-ban, 1 tizedesre kerekítve)?",
+            "helyes": float(targyevi_bev),
+            "egyseg": "eFt",
+            "levezetes": (
+                f"1. **Összes SSP:** {ssp_licenc} + {ssp_tamogatas} = **{ossz_ssp} eFt**.\n"
+                f"2. **Allokált licenc ár (100%-ban 20X1-es bevétel):** {csomag_ar:,.0f} × ({ssp_licenc}/{ossz_ssp}) = **{allokalt_lic:.1f} eFt**.\n"
+                f"3. **Allokált 2 éves támogatás:** {csomag_ar:,.0f} × ({ssp_tamogatas}/{ossz_ssp}) = **{allokalt_tam:.1f} eFt** → 20X1-re (fél év = 1/4 rész): **{(allokalt_tam/4.0):.1f} eFt**.\n"
+                f"4. **Összes 20X1. évi bevétel:** {allokalt_lic:.1f} + {(allokalt_tam/4.0):.1f} = **{targyevi_bev:.1f} eFt**."
+            )
+        })
+
+        # 8. FELADAT: IFRS 9 – Várható hitelezési veszteség (ECL)
+        ead_osszeg = r.choice([800, 1000, 1200, 1500])
+        lifetime_pd = r.choice([10, 12, 15, 20])
+        lgd_szazalek = r.choice([35, 40, 45, 50])
+        ecl_ertek = round(ead_osszeg * (lifetime_pd / 100.0) * (lgd_szazalek / 100.0), 1)
+        feladatok.append({
+            "kod": "8. Feladat",
+            "tema": "IFRS 9 – Várható hitelezési veszteség (ECL – Stage 2)",
+            "szoveg": (
+                f"Egy vállalat **{ead_osszeg} M Ft-os** pénzügyi eszközének hitelkockázata jelentősen megnőtt a fordulónapra (**Stage 2** kategóriába sorolva). "
+                f"A 12 hónapos PD **3%**, a teljes élettartamra vetített (Lifetime) PD **{lifetime_pd}%**, a nemteljesítéskori veszteségráta (LGD) pedig **{lgd_szazalek}%**."
+            ),
+            "kerdes": "Mennyi várható hitelezési veszteséget (ECL) kell elszámolni a fordulónapon az IFRS 9 szerint (M Ft-ban, 1 tizedesre kerekítve)?",
+            "helyes": float(ecl_ertek),
+            "egyseg": "M Ft",
+            "levezetes": (
+                f"Stage 2 kategóriában a teljes élettartamra vetített (Lifetime) ECL-t kell elszámolni: "
+                f"**{ead_osszeg} M Ft (EAD) × {lifetime_pd}% (Lifetime PD) × {lgd_szazalek}% (LGD) = {ecl_ertek:.1f} M Ft**."
+            )
+        })
+
+        return feladatok
+
+    aktualis_sor = general_8_feladat(rng)
     st.markdown("---")
 
-    felhasznalo_valaszok = {}
-
-    for idx, row in aktualis_feladatok.iterrows():
-        st.markdown(f"### Feladat {row['Feladat_Kod']} – *{row['Témakör']}*")
-        st.write(row["Esettanulmany_Leiras"])
-        st.markdown(f"**❓ Kérdés:** {row['Kerdes']}")
-
-        felhasznalo_valaszok[row["Feladat_Kod"]] = st.number_input(
-            f"Válaszod ({row['Mertekegyseg']}):",
+    valaszok_dict = {}
+    for f in aktualis_sor:
+        st.markdown(f"### {f['kod']} – *{f['tema']}*")
+        st.write(f["szoveg"])
+        st.markdown(f"**❓ Kérdés:** {f['kerdes']}")
+        valaszok_dict[f["kod"]] = st.number_input(
+            f"Válaszod ({f['egyseg']}):",
             value=0.0,
             step=0.5,
-            key=f"exam_{row['Vizsga_ID']}_{row['Feladat_Kod']}"
+            key=f"dyn_{vizsga_verzio}_{st.session_state['exam_seed']}_{f['kod']}"
         )
         st.markdown("---")
 
-    if st.button("📝 Komplett vizsga beadása és kiértékelése", type="primary"):
-        osszes_pont = len(aktualis_feladatok)
-        elert_pont = 0
-
-        for idx, row in aktualis_feladatok.iterrows():
-            user_ans = felhasznalo_valaszok[row["Feladat_Kod"]]
-            helyes_ans = float(row["Helyes_Valasz"])
-            if abs(user_ans - helyes_ans) <= 0.25:
-                elert_pont += 1
-
-        szazalek = (elert_pont / osszes_pont) * 100
+    if st.button("📝 Vizsga beadása, kiértékelés és megoldások", type="primary"):
+        osszes_p = len(aktualis_sor)
+        elert_p = sum(1 for f in aktualis_sor if abs(valaszok_dict[f["kod"]] - f["helyes"]) <= 0.25)
+        szazalek = (elert_p / osszes_p) * 100
 
         if szazalek >= 88:
             jegy = "5 (Jeles)"
@@ -722,24 +922,24 @@ with tab4:
         else:
             jegy = "1 (Elégtelen)"
 
-        st.markdown("## 📊 Vizsgaeredmény és Kiértékelés")
+        st.markdown("## 📊 Vizsgaeredmény és Értékelés")
         m1, m2, m3 = st.columns(3)
-        m1.metric("Elért pontszám", f"{elert_pont} / {osszes_pont} pont")
-        m2.metric("Százalékos teljesítmény", f"{szazalek:.0f}%")
-        m3.metric("Javasolt érdemjegy", jegy)
+        m1.metric("Elért pontszám", f"{elert_p} / {osszes_p} pont")
+        m2.metric("Százalékos eredmény", f"{szazalek:.0f}%")
+        m3.metric("Érdemjegy", jegy)
 
         if szazalek >= 50:
-            st.success("Gratulálok, sikeres vizsga! Nézd át az alábbi részletes megoldókulcsot is.")
+            st.success("Sikeres vizsga! Alább találod minden feladat részletes levezetését.")
         else:
-            st.error("A vizsga most nem érte el az 50%-os minimumot. Nézd át a levezetéseket és próbáld újra!")
+            st.error("A vizsga most nem érte el az 50%-os minimumot. Nézd át a levezetéseket és generálj új számokat!")
 
         st.markdown("### 📖 Részletes Megoldókulcs és Levezetés")
-        for idx, row in aktualis_feladatok.iterrows():
-            user_ans = felhasznalo_valaszok[row["Feladat_Kod"]]
-            helyes_ans = float(row["Helyes_Valasz"])
-            jo_e = abs(user_ans - helyes_ans) <= 0.25
+        for f in aktualis_sor:
+            u_ans = valaszok_dict[f["kod"]]
+            h_ans = f["helyes"]
+            jo_e = abs(u_ans - h_ans) <= 0.25
             ikon = "✅" if jo_e else "❌"
+            with st.expander(f"{ikon} {f['kod']} ({f['tema']}) – Helyes: {h_ans} {f['egyseg']} | Te válaszod: {u_ans}", expanded=not jo_e):
+                st.markdown(f["levezetes"])
 
-            with st.expander(f"{ikon} {row['Feladat_Kod']} ({row['Témakör']}) – Helyes válasz: {helyes_ans} {row['Mertekegyseg']} | Te válaszod: {user_ans}", expanded=not jo_e):
-                st.markdown(f"**Lépésről lépésre levezetés:**\n\n{row['Levezetes']}")
 
