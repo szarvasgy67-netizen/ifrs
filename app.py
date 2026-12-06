@@ -483,7 +483,7 @@ with tab3:
             with c2:
                 ocf = ebt + ecs_cf - befektetesi_eredmeny - keszlet_valt - vevo_valt + szallito_valt - fizetett_ado
                 st.metric("Működési tevékenységből származó nettó Cash Flow (OCF)", f"{ocf:,.1f} M Ft")
-                    # 9. IAS 21 DEVIZÁS TÉTELEK ÉS KÜLFÖLDI LEÁNYVÁLLALAT ÁTSZÁMÍTÁSA
+    # 9. IAS 21 DEVIZÁS TÉTELEK ÉS KÜLFÖLDI LEÁNYVÁLLALAT ÁTSZÁMÍTÁSA
     elif calc_tipus.startswith("9."):
         st.markdown("### 💱 IAS 21 – Devizás tételek & Külföldi leányvállalat átszámítása")
         sub_21 = st.radio("Válassz számítást:", ["Egyedi devizás tétel átértékelése", "Külföldi leányvállalat átszámítása (FCTR – OCI)"], horizontal=True)
