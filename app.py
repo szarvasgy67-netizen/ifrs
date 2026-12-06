@@ -147,33 +147,38 @@ with tab2:
                 f"*{magyarazat}*"
             )
 # ------------------------------------------
-# TAB 3: KULCS IFRS KALKULÁTOROK (IFRS 16, IAS 36, IFRS 15)
+# TAB 3: TELJES IFRS KALKULÁTOR SUITE (8 SZÁMOLÓGÉP)
 # ------------------------------------------
 with tab3:
-    st.subheader("🧮 Kulcsfontosságú IFRS Számológépek")
-    calc_tipus = st.radio(
-        "Válassz számítást:",
+    st.subheader("🧮 Teljes IFRS Kalkulátor Suite (Minden kulcsszabály)")
+    calc_tipus = st.selectbox(
+        "Válassz IFRS / IAS kalkulátort:",
         [
-            "IFRS 16 – Lízingkötelezettség és Használati jog eszköz (ROU Asset)",
-            "IAS 36 – Eszközök értékvesztése (Megtérülő érték teszt)",
-            "IFRS 15 – Tranzakciós ár allokációja (Önálló értékesítési árak alapján)"
-        ],
-        horizontal=True
+            "1. IFRS 16 – Lízingek (PV, ROU Asset és teljes ütemterv)",
+            "2. IAS 36 – Eszközök értékvesztése (P&L és OCI bontással)",
+            "3. IFRS 15 – Tranzakciós ár allokációja (SSP csomagajánlat)",
+            "4. IAS 16 & IAS 37 – Beruházás, Komponens ÉCS & Leszerelési céltartalék",
+            "5. IAS 23 – Hitelfelvételi költségek aktiválása (Cél- és általános hitel)",
+            "6. IAS 12 – Halasztott adó (DTA / DTL) kalkulátor",
+            "7. IFRS 9 & IAS 32 – Effektív kamat (EIR), ECL & Átváltoztatható kötvény",
+            "8. IAS 33 & IAS 7 – Basic/Diluted EPS & Indirekt Operating Cash Flow"
+        ]
     )
 
     st.markdown("---")
 
     # 1. IFRS 16 LÍZING KALKULÁTOR
-    if "IFRS 16" in calc_tipus:
+    if calc_tipus.startswith("1."):
         st.markdown("### 📑 IFRS 16 – Lízingbevevői elszámolás és ütemterv")
         c1, c2 = st.columns([1, 1.4])
         with c1:
-            eves_lizingdij = st.number_input("Éves lízingdíj (M Ft):", 1.0, 5000.0, 20.0, step=1.0)
+            eves_lizingdij = st.number_input("Éves lízingdíj (M Ft):", 1.0, 5000.0, 50.0, step=1.0)
             futamido_ev = st.slider("Lízing futamideje (év):", 1, 15, 5)
             diszkont_kamat = st.slider("Inkrementális hitelkamatláb (%):", 1.0, 20.0, 6.0, step=0.5)
             fizetes_utem = st.radio("Díjfizetés ütemezése:", ["Utólagos (év végén)", "Előre fizetett (év elején)"])
-            kezdeti_ktg = st.number_input("Kezdeti közvetlen költségek (M Ft):", 0.0, 500.0, 2.0, step=0.5)
-            elore_fizetett_dij = st.number_input("Szerződéskötéskor előre fizetett díj (M Ft):", 0.0, 1000.0, 0.0, step=1.0)
+            kezdeti_ktg = st.number_input("Kezdeti közvetlen költségek (M Ft):", 0.0, 500.0, 5.0, step=0.5)
+            elore_fizetett_dij = st.number_input("Szerződéskötéskor külön előre fizetett díj (M Ft):", 0.0, 1000.0, 0.0, step=1.0)
+            lizing_osztonzo = st.number_input("Kapott lízingösztönző / visszatérítés (M Ft):", 0.0, 500.0, 10.0, step=1.0)
 
         with c2:
             r = diszkont_kamat / 100.0
@@ -182,11 +187,11 @@ with tab3:
                 idoszak = t if "Utólagos" in fizetes_utem else (t - 1)
                 pv_kotelezettseg += eves_lizingdij / ((1 + r) ** idoszak)
 
-            rou_asset = pv_kotelezettseg + kezdeti_ktg + elore_fizetett_dij
+            rou_asset = pv_kotelezettseg + kezdeti_ktg + elore_fizetett_dij - lizing_osztonzo
             eves_ecsk = rou_asset / futamido_ev
 
             m1, m2, m3 = st.columns(3)
-            m1.metric("Kezdő Lízingkötelezettség (PV)", f"{pv_kotelezettseg:,.2f} M Ft")
+            m1.metric("Teljes Lízing PV (1. napon)", f"{pv_kotelezettseg:,.2f} M Ft")
             m2.metric("Használati jog eszköz (ROU)", f"{rou_asset:,.2f} M Ft")
             m3.metric("Éves lineáris ÉCS (P&L)", f"{eves_ecsk:,.2f} M Ft / év")
 
@@ -198,9 +203,8 @@ with tab3:
                     torlesztes = eves_lizingdij - kamat
                     zaro = nyito - torlesztes
                 else:
-                    torlesztes_elso = eves_lizingdij
-                    kamat = (nyito - torlesztes_elso) * r
-                    zaro = nyito - torlesztes_elso + kamat
+                    kamat = (nyito - eves_lizingdij) * r
+                    zaro = nyito - eves_lizingdij + kamat
                     torlesztes = eves_lizingdij - kamat
 
                 sorok.append({
@@ -217,57 +221,265 @@ with tab3:
             st.dataframe(pd.DataFrame(sorok), use_container_width=True, hide_index=True)
 
     # 2. IAS 36 ÉRTÉKVESZTÉS KALKULÁTOR
-    elif "IAS 36" in calc_tipus:
+    elif calc_tipus.startswith("2."):
         st.markdown("### 📉 IAS 36 – Megtérülő érték és Értékvesztés teszt")
         c1, c2 = st.columns([1, 1.2])
         with c1:
-            konyv_szerinti = st.number_input("Eszköz / CGU könyv szerinti értéke (M Ft):", 1.0, 50000.0, 500.0, step=10.0)
-            valos_ertek = st.number_input("Valós érték / Fair Value (M Ft):", 0.0, 50000.0, 440.0, step=10.0)
-            ertekesitesi_ktg = st.number_input("Értékesítési költségek (M Ft):", 0.0, 5000.0, 15.0, step=5.0)
-            hasznalati_ertek = st.number_input("Használati érték / Value in Use – diszkontált CF (M Ft):", 0.0, 50000.0, 455.0, step=10.0)
+            konyv_szerinti = st.number_input("Eszköz / CGU könyv szerinti értéke (M Ft):", 1.0, 50000.0, 760.0, step=10.0)
+            oci_tartalek = st.number_input("Korábbi OCI átértékelési tartalék egyenlege (M Ft):", 0.0, 20000.0, 120.0, step=10.0)
+            valos_ertek = st.number_input("Valós érték / Fair Value (M Ft):", 0.0, 50000.0, 620.0, step=10.0)
+            ertekesitesi_ktg = st.number_input("Értékesítési költségek (M Ft):", 0.0, 5000.0, 20.0, step=5.0)
+            hasznalati_ertek = st.number_input("Használati érték / Value in Use – DCF (M Ft):", 0.0, 50000.0, 590.0, step=10.0)
 
         with c2:
             fv_minus_cos = max(valos_ertek - ertekesitesi_ktg, 0.0)
             megterulo_ertek = max(fv_minus_cos, hasznalati_ertek)
-            ertekvesztes = max(konyv_szerinti - megterulo_ertek, 0.0)
+            teljes_ertekvesztes = max(konyv_szerinti - megterulo_ertek, 0.0)
+            oci_terhere = min(teljes_ertekvesztes, oci_tartalek)
+            pl_terhere = max(teljes_ertekvesztes - oci_terhere, 0.0)
 
             m1, m2, m3 = st.columns(3)
-            m1.metric("FV mínusz értékesítési ktg", f"{fv_minus_cos:,.1f} M Ft")
-            m2.metric("Megtérülő érték (Magasabbik)", f"{megterulo_ertek:,.1f} M Ft")
-            m3.metric("Elszámolandó értékvesztés", f"{ertekvesztes:,.1f} M Ft")
+            m1.metric("Megtérülő érték", f"{megterulo_ertek:,.1f} M Ft")
+            m2.metric("OCI tartalék csökkentése", f"{oci_terhere:,.1f} M Ft")
+            m3.metric("P&L értékvesztés ráfordítás", f"{pl_terhere:,.1f} M Ft")
 
-            if ertekvesztes > 0:
+            if teljes_ertekvesztes > 0:
                 st.error(
-                    f"**Értékvesztés szükséges!** A könyv szerinti érték ({konyv_szerinti:,.1f} M Ft) meghaladja a megtérülő értéket ({megterulo_ertek:,.1f} M Ft). "
-                    f"Azonnal **{ertekvesztes:,.1f} M Ft** értékvesztést kell elszámolni a P&L-ben."
+                    f"**Összes értékvesztés: {teljes_ertekvesztes:,.1f} M Ft.** "
+                    f"Ebből **{oci_terhere:,.1f} M Ft** az OCI átértékelési tartalékot csökkenti, és **{pl_terhere:,.1f} M Ft** kerül a P&L-be!"
                 )
             else:
-                st.success(f"**Nincs értékvesztés!** A megtérülő érték ({megterulo_ertek:,.1f} M Ft) fedezi a könyv szerinti értéket ({konyv_szerinti:,.1f} M Ft).")
+                st.success(f"**Nincs értékvesztés!** A megtérülő érték ({megterulo_ertek:,.1f} M Ft) fedezi a könyv szerinti értéket.")
 
     # 3. IFRS 15 TRANZAKCIÓS ÁR ALLOKÁCIÓ
-    else:
+    elif calc_tipus.startswith("3."):
         st.markdown("### 📦 IFRS 15 – Csomagajánlat tranzakciós árának felosztása (SSP)")
-        csomag_ar = st.number_input("Teljes szerződéses csomagár (ezer Ft):", 10.0, 100000.0, 300.0, step=10.0)
+        csomag_ar = st.number_input("Teljes szerződéses csomagár (ezer Ft):", 10.0, 100000.0, 480.0, step=10.0)
 
-        c1, c2, c3 = st.columns(3)
-        ssp_1 = c1.number_input("1. Teljesítési kötelem SSP (pl. Készülék):", 0.0, 50000.0, 180.0, step=10.0)
-        ssp_2 = c2.number_input("2. Teljesítési kötelem SSP (pl. Előfizetés):", 0.0, 50000.0, 150.0, step=10.0)
-        ssp_3 = c3.number_input("3. Teljesítési kötelem SSP (pl. Garancia/Support):", 0.0, 50000.0, 30.0, step=5.0)
+        c1, c2, c3, c4 = st.columns(4)
+        ssp_1 = c1.number_input("1. Kötelem SSP (pl. Eszköz):", 0.0, 50000.0, 400.0, step=10.0)
+        ssp_2 = c2.number_input("2. Kötelem SSP (pl. Előfizetés):", 0.0, 50000.0, 200.0, step=10.0)
+        ssp_3 = c3.number_input("3. Kötelem SSP (pl. Support):", 0.0, 50000.0, 0.0, step=10.0)
+        ssp_4 = c4.number_input("4. Kötelem SSP (pl. Képzés):", 0.0, 50000.0, 0.0, step=10.0)
 
-        osszes_ssp = ssp_1 + ssp_2 + ssp_3
+        osszes_ssp = ssp_1 + ssp_2 + ssp_3 + ssp_4
         if osszes_ssp > 0:
-            allokalt_1 = csomag_ar * (ssp_1 / osszes_ssp)
-            allokalt_2 = csomag_ar * (ssp_2 / osszes_ssp)
-            allokalt_3 = csomag_ar * (ssp_3 / osszes_ssp)
-            kedvezmeny = osszes_ssp - csomag_ar
-
-            st.info(f"Összes önálló értékesítési ár (SSP): **{osszes_ssp:,.1f} eFt** | Csomagkedvezmény: **{kedvezmeny:,.1f} eFt**")
+            st.info(f"Összes önálló értékesítési ár (SSP): **{osszes_ssp:,.1f} eFt** | Csomagkedvezmény: **{(osszes_ssp - csomag_ar):,.1f} eFt**")
             res_df = pd.DataFrame([
-                {"Teljesítési kötelem": "1. Kötelem (pl. Eszköz átadáskor)", "Önálló ár (SSP)": ssp_1, "Arány (%)": round(100*ssp_1/osszes_ssp, 1), "Allokált bevétel (eFt)": round(allokalt_1, 2)},
-                {"Teljesítési kötelem": "2. Kötelem (pl. Szolgáltatás időben)", "Önálló ár (SSP)": ssp_2, "Arány (%)": round(100*ssp_2/osszes_ssp, 1), "Allokált bevétel (eFt)": round(allokalt_2, 2)},
-                {"Teljesítési kötelem": "3. Kötelem (pl. Kiegészítő support)", "Önálló ár (SSP)": ssp_3, "Arány (%)": round(100*ssp_3/osszes_ssp, 1), "Allokált bevétel (eFt)": round(allokalt_3, 2)},
+                {"Kötelem": f"{i+1}. Teljesítési kötelem", "SSP (eFt)": ssp, "Arány (%)": round(100*ssp/osszes_ssp, 1), "Allokált bevétel (eFt)": round(csomag_ar * (ssp/osszes_ssp), 2)}
+                for i, ssp in enumerate([ssp_1, ssp_2, ssp_3, ssp_4]) if ssp > 0
             ])
             st.dataframe(res_df, use_container_width=True, hide_index=True)
+
+    # 4. IAS 16 & IAS 37 BERUHÁZÁS ÉS CÉLTARTALÉK
+    elif calc_tipus.startswith("4."):
+        st.markdown("### 🏗️ IAS 16 & IAS 37 – Bekerülési érték, Leszerelési céltartalék & Unwinding")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            vetelar_eszkoz = st.number_input("Vételár / Kivitelezési számlák (M Ft):", 0.0, 50000.0, 4000.0, step=50.0)
+            uzembe_helyezes = st.number_input("Szállítás, szerelés, próbaüzem (M Ft):", 0.0, 5000.0, 200.0, step=10.0)
+            nem_aktivalhato = st.number_input("Betanítás, adminisztráció, átadó ünnepség (M Ft):", 0.0, 2000.0, 100.0, step=10.0)
+            leszereles_fv = st.number_input("Jövőbeli leszerelési/helyreállítási költség (M Ft):", 0.0, 10000.0, 1000.0, step=50.0)
+            hasznos_ev = st.slider("Hasznos élettartam (év):", 1, 40, 10)
+            maradvany_ertek = st.number_input("Maradványérték (M Ft):", 0.0, 10000.0, 263.2, step=10.0)
+            diszkont_r = st.slider("Céltartalék diszkontráta (%):", 1.0, 15.0, 8.0, step=0.5)
+
+        with c2:
+            r = diszkont_r / 100.0
+            celtartalek_pv = leszereles_fv / ((1 + r) ** hasznos_ev)
+            bekerulesi_ertek = vetelar_eszkoz + uzembe_helyezes + celtartalek_pv
+            eves_ecs = max(bekerulesi_ertek - maradvany_ertek, 0.0) / hasznos_ev
+            elso_evi_unwinding = celtartalek_pv * r
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Aktivált bekerülési érték", f"{bekerulesi_ertek:,.2f} M Ft")
+            m2.metric("Leszerelési céltartalék (PV)", f"{celtartalek_pv:,.2f} M Ft")
+            m3.metric("1. évi ÉCS + Kamat (P&L)", f"{(eves_ecs + elso_evi_unwinding):,.2f} M Ft")
+
+            st.write(f"- **Azonnal P&L ráfordítás (nem aktiválható):** {nem_aktivalhato:,.2f} M Ft")
+            st.write(f"- **Éves értékcsökkenés:** {eves_ecs:,.2f} M Ft / év")
+            st.write(f"- **1. évi céltartalék kamatfelhalmozás (Unwinding):** {elso_evi_unwinding:,.2f} M Ft")
+    # 5. IAS 23 HITELFELVÉTELI KÖLTSÉGEK AKTIVÁLÁSA
+    elif calc_tipus.startswith("5."):
+        st.markdown("### 💰 IAS 23 – Hitelfelvételi költségek aktiválása")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            celhitel_osszeg = st.number_input("Célhitel összege (M Ft):", 0.0, 50000.0, 500.0, step=50.0)
+            celhitel_kamat = st.number_input("Célhitel kamatlába (%):", 0.0, 25.0, 7.0, step=0.5)
+            atmeneti_befektetes_hozam = st.number_input("Célhitel átmeneti befektetésének kamathozama (M Ft):", 0.0, 2000.0, 0.0, step=1.0)
+            alt_hitel_osszeg = st.number_input("Általános hitelekből felhasznált átlagos összeg (M Ft):", 0.0, 50000.0, 300.0, step=50.0)
+            alt_hitel_atlag_kamat = st.number_input("Általános hitelek súlyozott átlagkamata (%):", 0.0, 25.0, 10.0, step=0.5)
+            aktiv_honapok = st.slider("Aktív építési hónapok száma (leállások nélkül):", 1, 12, 12)
+
+        with c2:
+            ido_arany = aktiv_honapok / 12.0
+            celhitel_akt = max((celhitel_osszeg * (celhitel_kamat / 100.0) * ido_arany) - atmeneti_befektetes_hozam, 0.0)
+            alt_hitel_akt = alt_hitel_osszeg * (alt_hitel_atlag_kamat / 100.0) * ido_arany
+            osszes_akt = celhitel_akt + alt_hitel_akt
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Célhitel aktiválható kamata", f"{celhitel_akt:,.2f} M Ft")
+            m2.metric("Általános hitel aktiválható kamata", f"{alt_hitel_akt:,.2f} M Ft")
+            m3.metric("Összesen aktivált kamat", f"{osszes_akt:,.2f} M Ft")
+
+            st.info(
+                f"**IAS 23 szabály:** A beruházás bekerülési értékét **{osszes_akt:,.2f} M Ft** növeli. "
+                "A rendkívüli leállások hónapjaira eső, illetve a használatbavétel utáni kamatok közvetlenül a P&L-t terhelik."
+            )
+
+    # 6. IAS 12 HALASZTOTT ADÓ (DTA / DTL)
+    elif calc_tipus.startswith("6."):
+        st.markdown("### 🏛️ IAS 12 – Halasztott adókövetelés (DTA) és -kötelezettség (DTL)")
+        c1, c2 = st.columns([1, 1.2])
+        with c1:
+            ado_kulcs = st.number_input("Társasági adókulcs (%):", 1.0, 40.0, 9.0, step=0.5)
+            tetel_tipus = st.radio("Mérlegtétel típusa:", ["Eszköz (pl. Tárgyi eszköz, Vevő)", "Kötelezettség (pl. Céltartalék, Lízingköt.)"])
+            kv_ertek = st.number_input("IFRS könyv szerinti érték (M Ft):", 0.0, 50000.0, 400.0, step=10.0)
+            ado_alap = st.number_input("Adótörvény szerinti adóalap (M Ft):", 0.0, 50000.0, 250.0, step=10.0)
+            veszteseg_elhatarolas = st.number_input("Megtérülő elhatárolt adóveszteség (M Ft):", 0.0, 50000.0, 0.0, step=10.0)
+
+        with c2:
+            r_ado = ado_kulcs / 100.0
+            if "Eszköz" in tetel_tipus:
+                kulonbseg = kv_ertek - ado_alap
+            else:
+                kulonbseg = ado_alap - kv_ertek
+
+            veszteseg_dta = veszteseg_elhatarolas * r_ado
+
+            if kulonbseg > 0:
+                dtl = kulonbseg * r_ado
+                dta = veszteseg_dta
+                allapot = f"Adóköteles átmeneti különbözet: **{kulonbseg:,.1f} M Ft → DTL keletkezik!**"
+            else:
+                dtl = 0.0
+                dta = (abs(kulonbseg) * r_ado) + veszteseg_dta
+                allapot = f"Levonható átmeneti különbözet: **{abs(kulonbseg):,.1f} M Ft → DTA keletkezik!**"
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Halasztott adókövetelés (DTA)", f"{dta:,.2f} M Ft")
+            m2.metric("Halasztott adókötelezettség (DTL)", f"{dtl:,.2f} M Ft")
+            m3.metric("Nettó mérlegpozíció", f"{(dta - dtl):+,.2f} M Ft")
+            st.info(allapot)
+    # 7. IFRS 9 & IAS 32 PÉNZÜGYI INSTRUMENTUMOK
+    elif calc_tipus.startswith("7."):
+        st.markdown("### 💳 IFRS 9 & IAS 32 – Effektív kamat (EIR), ECL & Átváltoztatható kötvény")
+        sub_pi = st.radio(
+            "Válassz pénzügyi instrumentum számítást:",
+            ["Amortizált bekerülési érték & Effektív kamat táblázat (IFRS 9)", "Átváltoztatható kötvény szétbontása (IAS 32)", "Várható hitelezési veszteség – ECL (IFRS 9)"],
+            horizontal=True
+        )
+
+        if "Amortizált" in sub_pi:
+            c1, c2 = st.columns([1, 1.4])
+            with c1:
+                nevertek = st.number_input("Kötvény névértéke (M Ft):", 10.0, 50000.0, 1000.0, step=50.0)
+                vetelar_kotv = st.number_input("Vételár / Kibocsátási ár (M Ft):", 10.0, 50000.0, 950.0, step=10.0)
+                tranz_ktg = st.number_input("Tranzakciós költség (M Ft):", 0.0, 1000.0, 10.0, step=5.0)
+                nevleges_kamat = st.number_input("Névleges kuponkamat (%):", 0.0, 20.0, 5.0, step=0.5)
+                eir_kamat = st.number_input("Effektív kamatláb – EIR (%):", 0.1, 25.0, 6.90, step=0.1)
+                futamido_kotv = st.slider("Futamidő (év):", 1, 10, 3)
+
+            with c2:
+                kezdo_ac = vetelar_kotv + tranz_ktg
+                kupon_ft = nevertek * (nevleges_kamat / 100.0)
+                tab_ac = []
+                nyito_ac = kezdo_ac
+                for ev in range(1, futamido_kotv + 1):
+                    eff_kamat_ft = nyito_ac * (eir_kamat / 100.0)
+                    zaro_ac = nyito_ac + eff_kamat_ft - kupon_ft
+                    tab_ac.append({
+                        "Év": ev,
+                        "Nyitó amort. érték": round(nyito_ac, 2),
+                        "Effektív kamat (P&L)": round(eff_kamat_ft, 2),
+                        "Kupon pénzáram": round(kupon_ft, 2),
+                        "Záró amort. érték": round(zaro_ac, 2)
+                    })
+                    nyito_ac = zaro_ac
+                st.metric("Kezdő amortizált bekerülési érték", f"{kezdo_ac:,.2f} M Ft")
+                st.dataframe(pd.DataFrame(tab_ac), use_container_width=True, hide_index=True)
+
+        elif "Átváltoztatható" in sub_pi:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                kibocsatasi_ertek = st.number_input("Kibocsátott átváltoztatható kötvény névértéke (M Ft):", 10.0, 50000.0, 1000.0, step=50.0)
+                kupon_pct = st.number_input("Kötvény kuponkamata (%):", 0.0, 15.0, 4.0, step=0.5)
+                piaci_kamat_pct = st.number_input("Hasonló sima kötvény piaci kamatlába (%):", 1.0, 20.0, 8.0, step=0.5)
+                ev_szam = st.slider("Futamidő (év):", 1, 10, 3, key="ias32_ev")
+
+            with c2:
+                r_p = piaci_kamat_pct / 100.0
+                kupon_osszeg = kibocsatasi_ertek * (kupon_pct / 100.0)
+                pv_kuponok = sum(kupon_osszeg / ((1 + r_p) ** t) for t in range(1, ev_szam + 1))
+                pv_toke = kibocsatasi_ertek / ((1 + r_p) ** ev_szam)
+                kot_komponens = pv_kuponok + pv_toke
+                sajat_toke_komponens = kibocsatasi_ertek - kot_komponens
+
+                m1, m2 = st.columns(2)
+                m1.metric("Pénzügyi kötelezettség (PV)", f"{kot_komponens:,.2f} M Ft")
+                m2.metric("Saját tőke komponens (Opció)", f"{sajat_toke_komponens:,.2f} M Ft")
+
+        else:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                ead = st.number_input("Kitettség összege – EAD (M Ft):", 1.0, 100000.0, 1000.0, step=50.0)
+                stage = st.radio("IFRS 9 besorolás:", ["Stage 1 (12 hónapos PD)", "Stage 2 (Lifetime PD)", "Stage 3 (Értékvesztett – 100% PD)"])
+                pd_pct = st.number_input("Nemteljesítési valószínűség – PD (%):", 0.0, 100.0, 15.0 if "Stage 2" in stage else 2.0, step=0.5)
+                lgd_pct = st.number_input("Veszteségráta nemteljesítéskor – LGD (%):", 0.0, 100.0, 40.0, step=5.0)
+            with c2:
+                eff_pd = 100.0 if "Stage 3" in stage else pd_pct
+                ecl = ead * (eff_pd / 100.0) * (lgd_pct / 100.0)
+                st.metric("Elszámolandó várható hitelezési veszteség (ECL)", f"{ecl:,.2f} M Ft")
+
+    # 8. IAS 33 EPS & IAS 7 CASH FLOW
+    else:
+        st.markdown("### 📈 IAS 33 (EPS) & IAS 7 (Működési Cash Flow)")
+        sub_eps = st.radio("Válassz kalkulátort:", ["IAS 33 – Basic & Diluted EPS", "IAS 7 – Indirekt Működési Cash Flow (OCF)"], horizontal=True)
+
+        if "IAS 33" in sub_eps:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                adozott_eredmeny = st.number_input("Adózott eredmény (M Ft):", -10000.0, 50000.0, 900.0, step=20.0)
+                elsobbsegi_osztalek = st.number_input("Elsőbbségi osztalék (M Ft):", 0.0, 5000.0, 60.0, step=10.0)
+                nyito_reszveny_mdb = st.number_input("Nyitó törzsrészvény darabszám (millió db):", 0.1, 1000.0, 10.0, step=1.0)
+                uj_reszveny_mdb = st.number_input("Év közben piaci áron kibocsátott új részvény (millió db):", 0.0, 1000.0, 4.0, step=0.5)
+                honapok_hatra = st.slider("Új részvények hátralévő hónapjainak száma az évben:", 0, 12, 6)
+                opcio_mdb = st.number_input("Munkavállalói részvényopciók (millió db):", 0.0, 500.0, 2.0, step=0.5)
+                lehivasi_ar = st.number_input("Opció lehívási ára (Ft/db):", 1.0, 100000.0, 1500.0, step=100.0)
+                piaci_ar = st.number_input("Részvény átlagos piaci árfolyama (Ft/db):", 1.0, 100000.0, 2000.0, step=100.0)
+
+            with c2:
+                torzs_eredmeny = adozott_eredmeny - elsobbsegi_osztalek
+                sulyozott_db = nyito_reszveny_mdb + (uj_reszveny_mdb * (honapok_hatra / 12.0))
+                basic_eps = torzs_eredmeny / sulyozott_db if sulyozott_db > 0 else 0.0
+
+                if opcio_mdb > 0 and piaci_ar > lehivasi_ar:
+                    ingyenes_db = opcio_mdb - ((opcio_mdb * lehivasi_ar) / piaci_ar)
+                else:
+                    ingyenes_db = 0.0
+
+                diluted_eps = torzs_eredmeny / (sulyozott_db + ingyenes_db) if (sulyozott_db + ingyenes_db) > 0 else 0.0
+
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Basic EPS", f"{basic_eps:,.2f} Ft/db")
+                m2.metric("Hígító ingyenes részvények", f"{ingyenes_db:,.2f} M db")
+                m3.metric("Diluted EPS", f"{diluted_eps:,.2f} Ft/db")
+
+        else:
+            c1, c2 = st.columns([1, 1.2])
+            with c1:
+                ebt = st.number_input("Adózás előtti eredmény (M Ft):", -10000.0, 50000.0, 500.0, step=20.0)
+                ecs_cf = st.number_input("Értékcsökkenés és értékvesztés (+ M Ft):", 0.0, 20000.0, 120.0, step=10.0)
+                befektetesi_eredmeny = st.number_input("Eszközértékesítés eredménye (+ nyereség / - veszteség, M Ft):", -5000.0, 5000.0, 30.0, step=5.0)
+                keszlet_valt = st.number_input("Készletek állományváltozása (+ nőtt / - csökkent, M Ft):", -10000.0, 10000.0, 0.0, step=10.0)
+                vevo_valt = st.number_input("Vevőkövetelések változása (+ nőtt / - csökkent, M Ft):", -10000.0, 10000.0, 80.0, step=10.0)
+                szallito_valt = st.number_input("Szállítói kötelezettségek változása (+ nőtt / - csökkent, M Ft):", -10000.0, 10000.0, -50.0, step=10.0)
+                fizetett_ado = st.number_input("Ténylegesen kifizetett nyereségadó (M Ft):", 0.0, 10000.0, 40.0, step=5.0)
+
+            with c2:
+                ocf = ebt + ecs_cf - befektetesi_eredmeny - keszlet_valt - vevo_valt + szallito_valt - fizetett_ado
+                st.metric("Működési tevékenységből származó nettó Cash Flow (OCF)", f"{ocf:,.1f} M Ft")
+
 # ------------------------------------------
 # TAB 4: KOMPLETT BGE / CORVINUS VIZSGASZIMULÁTOR
 # ------------------------------------------
