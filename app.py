@@ -436,9 +436,10 @@ with tab3:
                 st.metric("Elszámolandó várható hitelezési veszteség (ECL)", f"{ecl:,.2f} M Ft")
 
     # 8. IAS 33 EPS & IAS 7 CASH FLOW
-    else:
+    elif calc_tipus.startswith("8."):
         st.markdown("### 📈 IAS 33 (EPS) & IAS 7 (Működési Cash Flow)")
         sub_eps = st.radio("Válassz kalkulátort:", ["IAS 33 – Basic & Diluted EPS", "IAS 7 – Indirekt Működési Cash Flow (OCF)"], horizontal=True)
+
 
         if "IAS 33" in sub_eps:
             c1, c2 = st.columns([1, 1.2])
