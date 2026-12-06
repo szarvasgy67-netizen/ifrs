@@ -1,0 +1,2 @@
+# ifrs
+ifrs summary kalkulációkkal
