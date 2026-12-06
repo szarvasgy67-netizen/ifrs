@@ -279,7 +279,8 @@ with tab4:
     )
 
     try:
-        df_exams = pd.read_csv("ifrs_exams.csv")
+                df_exams = pd.read_csv("ifrs_exams.csv", sep=";", on_bad_lines="skip")
+
     except FileNotFoundError:
         st.error("Hiányzik az `ifrs_exams.csv` fájl a repóból! Hozd létre az adatbázist.")
         st.stop()
