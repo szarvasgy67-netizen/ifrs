@@ -12,7 +12,8 @@ st.markdown(
 )
 
 def load_standards():
-    return pd.read_csv("ifrs_standards.csv")
+    return pd.read_csv("ifrs_standards.csv", sep=None, engine="python", on_bad_lines="skip")
+
 
 try:
     df_std = load_standards()
