@@ -161,9 +161,13 @@ with tab3:
             "5. IAS 23 – Hitelfelvételi költségek aktiválása (Cél- és általános hitel)",
             "6. IAS 12 – Halasztott adó (DTA / DTL) kalkulátor",
             "7. IFRS 9 & IAS 32 – Effektív kamat (EIR), ECL & Átváltoztatható kötvény",
-            "8. IAS 33 & IAS 7 – Basic/Diluted EPS & Indirekt Operating Cash Flow"
+            "8. IAS 33 & IAS 7 – Basic/Diluted EPS & Indirekt Operating Cash Flow",
+            "9. IAS 2 & IAS 38 – Készletek (NRV) & Kutatás-fejlesztés aktiválás",
+            "10. IAS 21 – Devizás tételek fordulónapi átértékelése (Monetáris vs. Nem monetáris)",
+            "11. IAS 19 & IFRS 2 – Nyugdíjterv (DBP) & Részvényalapú kifizetések"
         ]
     )
+
 
     st.markdown("---")
 
