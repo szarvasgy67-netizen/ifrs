@@ -893,6 +893,52 @@ with tab4:
     aktualis_sor = general_8_feladat(rng)
     st.markdown("---")
 
+    # --- BEÉPÍTETT IFRS PISZKOZAT-SZÁMOLÓGÉP (SCRATCHPAD) ---
+    with st.expander("🧮 Beépített IFRS Piszkozat-Számológép (Excel-szerű képletkiértékelő & PV)", expanded=True):
+        sc1, sc2 = st.columns([1.4, 1])
+
+        with sc1:
+            keplet = st.text_input(
+                "Írj be bármilyen matematikai képletet (pl. (2400 + 620) - (1500 + 300) vagy 257.71 * 0.08):",
+                placeholder="Pl.: (200 - 150) * 0.40 * 0.80",
+                key="scratchpad_input"
+            )
+            if keplet:
+                try:
+                    # Biztonságos matematikai kiértékelés (vessző cseréje pontra, ^ cseréje **-ra)
+                    tiszta_keplet = keplet.replace(",", ".").replace("^", "**")
+                    engedelyezett = set("0123456789+-*/(). ")
+                    if all(c in engedelyezett for c in tiszta_keplet):
+                        eredmeny = eval(tiszta_keplet)
+                        st.success(f"**Eredmény:** `{eredmeny:,.4f}`  *(kerekítve 1 tizedesre: **{eredmeny:.1f}**)*")
+                        if "calc_history" not in st.session_state:
+                            st.session_state["calc_history"] = []
+                        bejegyzes = f"{keplet} = {eredmeny:.2f}"
+                        if not st.session_state["calc_history"] or st.session_state["calc_history"][0] != bejegyzes:
+                            st.session_state["calc_history"].insert(0, bejegyzes)
+                    else:
+                        st.error("Csak számokat és matematikai műveleteket (+, -, *, /, zárójelek, hatványozás) használj!")
+                except Exception:
+                    st.warning("Hibás képletformátum – ellenőrizd a zárójeleket!")
+
+            if st.session_state.get("calc_history"):
+                st.caption("🕒 **Utolsó számításaid (piszkozat):** " + "  |  ".join(st.session_state["calc_history"][:4]))
+
+        with sc2:
+            st.markdown("**⚡ Gyors Jelenérték (PV) segéd:**")
+            pv_c1, pv_c2, pv_c3 = st.columns(3)
+            pv_cf = pv_c1.number_input("Összeg:", 0.0, 100000.0, 100.0, step=10.0, key="pv_cf")
+            pv_r = pv_c2.number_input("Kamat (%):", 0.1, 30.0, 8.0, step=0.5, key="pv_r")
+            pv_n = pv_c3.number_input("Év (n):", 1, 30, 3, step=1, key="pv_n")
+            pv_tip = st.radio("Típus:", ["Egyszeri összeg PV", "Éves annuitás PV (utólagos)"], horizontal=True, key="pv_tip")
+
+            r_dec = pv_r / 100.0
+            if "Egyszeri" in pv_tip:
+                pv_res = pv_cf / ((1 + r_dec) ** pv_n)
+            else:
+                pv_res = sum(pv_cf / ((1 + r_dec) ** t) for t in range(1, int(pv_n) + 1))
+            st.info(f"**Jelenérték (PV):** `{pv_res:,.2f}`")
+
     valaszok_dict = {}
     for f in aktualis_sor:
         st.markdown(f"### {f['kod']} – *{f['tema']}*")
